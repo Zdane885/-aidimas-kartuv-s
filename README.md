@@ -1,281 +1,331 @@
+# OOP Coursework Report — Pakabintas (Hangman)
 
-# Turinys {#turinys .unnumbered}
+## Table of Contents
 
-1.  [Įvadas]{.underline}
+1. [Introduction](#1-introduction)
+2. [Body / Analysis](#2-body--analysis)
+   - [2.1 OOP Pillars](#21-oop-pillars)
+   - [2.2 Design Pattern — Singleton](#22-design-pattern--singleton)
+   - [2.3 Composition and Aggregation](#23-composition-and-aggregation)
+   - [2.4 File Reading and Writing](#24-file-reading-and-writing)
+   - [2.5 Testing](#25-testing)
+3. [Results and Summary](#3-results-and-summary)
+4. [Conclusions](#4-conclusions)
 
-2.  Pagrindinė dalis [/ Analizė]{.underline}
+---
 
-    1.  [OOP pagrindas]{.underline}
+## 1. Introduction
 
-    2.  [Projektavimo modelis - Singleton]{.underline}
+### What is this application?
 
-    3.  [Kompozicija ir agregacija]{.underline}
+**Pakabintas** is a Lithuanian-language Hangman word-guessing game built with the Pygame library. The player selects a topic (food, animals, or countries), then guesses a hidden word one letter at a time or by entering the full word. The game gives 6 attempts before the character is "hanged". A scoring system awards more points for fewer mistakes, and results are saved between sessions.
 
-    4.  [Failų skaitymas ir]{.underline} rašymas
+### How to run the program
 
-    5.  Testavimas
+**Requirements:** Python 3.13+, [uv](https://docs.astral.sh/uv/) package manager.
 
-3.  [Rezultatai ir]{.underline} santrauka
+```bash
+# Install dependencies
+uv sync
 
-4.  [Išvados]{.underline}
+# Run the game
+uv run python main.py
+```
 
-# Įvadas
+### How to use the program
 
-> **„Kartuvės"** - tai lietuvių kalba sukurta žodžių atspėjimo žaidimas
-> „Hangman", sukurtas naudojant „Pygame" biblioteką. Žaidėjas pasirenka
-> temą (maistas, gyvūnai arba šalys), tada spėja paslėptą žodį po vieną
-> raidę arba įvedant visą žodį. Žaidimas suteikia 6 bandymus, kol
-> personažas yra „pakartas". Taškų sistema skiria daugiau taškų už
-> mažiau klaidų, o rezultatai yra išsaugomi tarp sesijų.
+1. **Menu screen** — click one of the three topic buttons: *Maistas* (food), *Gyvūnai* (animals), or *Šalys* (countries).
+2. **Game screen** — type a single letter or a full word and press **Enter** to guess.
+   - A correct letter is revealed in the word.
+   - A wrong letter is added to the "wrong letters" list and the hangman progresses.
+   - Duplicate guesses are rejected with a message.
+3. **Result screen** — shows win/loss, the revealed word, and points earned. Click **"Žaisti dar kartą"** to play again or **"Išeiti"** to quit.
 
-## Kaip paleisti programą {#kaip-paleisti-programą .unnumbered}
+---
 
-> **Reikalavimai:** Python 3.13+, [uv
-> (https://docs.astral.sh/uv/]{.underline}) paketų tvarkyklė.
+## 2. Body / Analysis
 
-## Kaip naudotis programa {#kaip-naudotis-programa .unnumbered}
+### 2.1 OOP Pillars
 
-1.  *M***eniu ekranas** - spustelėkite vieną iš trijų temų mygtukų:
-    *Maistas*, *Gyvūnai* arba *Šalys*.
+#### Encapsulation
 
-2.  **Žaidimo ekranas** - įveskite vieną raidę arba visą žodį ir
-    paspauskite **Enter**, kad spėtumėte. Teisinga raidė žodyje yra
-    atskleidžiama.![](./image3.png){width="5.138998250218723e-2in"
-    height="5.138779527559055e-2in"} Neteisinga raidė įtraukiama į
-    „neteisingų raidžių" sąrašą, o žaidimas tęsiasi.
+Encapsulation means bundling data and the methods that operate on it inside a class, while hiding internal details from the outside.
 
-3.  **Rezultatų ekranas** - rodo „Laimėjai!" arba "Pralaimėjai\...",
-    atskleistą žodį ir surinktus taškus. Spauskite **„Žaisti dar
-    kartą"**, kad žaistumėte dar kartą, arba **„Išeiti",** kad
-    išeitumėte.
+In `Player`, the internal state (`guessed_letters`, `tried_words`, `total_score`) is managed exclusively through methods. No external code can incorrectly modify the set — all access goes through `guess_letter()` and `guess_word()`:
 
-# 2 Analizė {#analizė .unnumbered}
+```python
+# src/models/player.py
+class Player:
+    def __init__(self, name: str = "Žaidėjas") -> None:
+        self.name = name
+        self.total_score: int = 0
+        self.guessed_letters: set[str] = set()
+        self.tried_words: list[str] = []
 
-## 2.1 OOP pagrindas {#oop-pagrindas .unnumbered}
+    def guess_letter(self, letter: str) -> bool:
+        letter = letter.lower()
+        if letter in self.guessed_letters:
+            return False          # duplicate — caller informed
+        self.guessed_letters.add(letter)
+        return True
+```
 
-### Inkapsuliacija {#inkapsuliacija .unnumbered}
+Similarly, `GameController` hides its state machine behind private methods (`_start_game`, `_go_to_result`, `_go_to_menu`) and a private `_state` variable. The `run()` method is the only public interface.
 
-Inkapsuliacija - tai objektinio programavimo principas, kai duomenys ir
-su jais dirbantys metodai sujungiami klasėje, o vidinis veikimo
-mechanizmas paslepiamas nuo išorės.
+#### Abstraction
 
-Klasėje „Player" vidinė būsena (**guessed_letters**, **tried_words**,
-**total_score**) valdoma išimtinai per metodus. Joks išorinis kodas
-negali neteisingai pakeisti šių duomenų, nes visas priėjimas vyksta per
-metodus **guess_letter()** ir **guess_word()**.
+Abstraction means exposing only the essential interface while hiding implementation details.
 
-> ():
+`BaseView` is an abstract base class (using Python's `abc.ABC`) that defines the interface all views must implement, without specifying *how* they do it:
 
-Panašiai ir klasė „GameController" slepia savo būsenų valdymo logiką už
-privačių metodų (**\_start_game**, **\_go_to_result**, **\_go_to_menu**)
-bei privataus kintamojo **\_state**. Metodas **run()** yra vienintelė
-vieša sąsaja, skirta valdyti programos vykdymą.
+```python
+# src/views/base_view.py
+from abc import ABC, abstractmethod
+import pygame
 
-### Abstrakcija {#abstrakcija .unnumbered}
+class BaseView(ABC):
+    @abstractmethod
+    def draw(self) -> None:
+        """Piešia ekraną. Kiekvienas vaizdas realizuoja savitaip."""
+        ...
 
-Abstrakcija reiškia, kad vartotojui pateikiama tik esminė sąsaja, o
-įgyvendinimo detalės yra paslėptos.
+    @abstractmethod
+    def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Apdoroja Pygame įvykį. Grąžina signalą arba None."""
+        ...
+```
 
-„BaseView" yra abstrakti bazinė klasė, paveldinti iš Python **abc.ABC**,
-kuri apibrėžia sąsają, kurią turi įgyvendinti visi vaizdai, tačiau
-nenurodo, kaip tai turi būti atlikta.
+`GameController` works only with the `BaseView` interface — it does not need to know whether it is drawing a menu, game, or result screen.
 
-> GameController veikia tik su BaseView sąsaja - jam nereikia žinoti, ar
-> jis piešia meniu, žaidimą ar rezultatų ekraną.
+#### Inheritance
 
-### Paveldėjimas {#paveldėjimas .unnumbered}
+Inheritance allows a class to reuse and extend the behaviour of a parent class.
 
-Paveldėjimas leidžia klasei perimti tėvinės klasės savybes ir metodus,
-juos pakartotinai naudoti bei prireikus išplėsti ar pakeisti jos
-elgseną.
+All three view classes inherit from `BaseView`:
 
-> Visos trys vaizdo klasės paveldimos iš BaseView:
+```python
+# src/views/menu_view.py
+class MenuView(BaseView):
+    def draw(self) -> None:          # concrete implementation
+        ...
+    def handle_event(self, event):   # concrete implementation
+        ...
 
-Paveldėdama iš **BaseView**, kiekviena vaizdo klasė privalo įgyvendinti
-metodus **draw()** ir **handle_event()**. Jei bandoma sukurti klasės
-objektą, kurioje bent vienas iš šių metodų nėra įgyvendintas, vykdymo
-metu sukeliama **TypeError** klaida.
+# src/views/game_view.py
+class GameView(BaseView):
+    ...
 
-### Polimorfizmas {#polimorfizmas .unnumbered}
+# src/views/result_view.py
+class ResultView(BaseView):
+    ...
+```
 
-Polimorfizmas reiškia, kad tas pats metodo iškvietimas gali veikti
-skirtingai, priklausomai nuo konkretaus objekto tipo.
-
-Klasė **GameController** šiuo metu aktyvų vaizdą saugo kintamajame
-**\_active_view**, kurio tipas yra **BaseView**, ir besąlygiškai kviečia
-metodą **draw()**. Dėl polimorfizmo kiekvienas konkretus vaizdas į šį
-kvietimą reaguoja savaip, todėl nupiešiamas teisingas ekranas, nors
-valdikliui nereikia žinoti konkretaus objekto tipo.
-
-> Kai \_active_view yra perpriskiriamas GameView arba ResultView, ta
-> pati eilutė self.\_active_view.draw()
->
-> automatiškai iššaukia reikiamą įgyvendinimą.
-
-## Dizaino modelis - Singleton
-
-> **Naudotas modelis:** Singleton
->
-> **Kas tai yra:** Singleton modelis užtikrina, kad klasė turės tik
-> vieną egzempliorių per visą programos veikimo laiką, ir suteikia
-> prieigą prie jo iš bet kurios vietos.
->
-> Kodėl jis tinka šiai programai: „Pygame" langas gali būti sukurtas tik
-> vienas. Sukūrus kelis „Screen" ar lango valdymo objektus, gali
-> atsirasti konfliktų, nes jie bandytų valdyti tą pačią grafinę
-> išvestį.\
-> Singleton modelis užtikrina, kad toks objektas būtų vienintelis, taip
-> apribojant jo kūrimą programos lygmeniu.
->
-> Kaip jis įgyvendintas:
-
-####  {#section-2 .unnumbered}
-
-**\_\_new\_\_ metodas Python kalboje yra iškviečiamas prieš \_\_init\_\_
-ir yra atsakingas už paties objekto sukūrimą. Jei \_instance jau
-egzistuoja, jis iš karto grąžinamas, o \_\_init\_\_ vykdymas
-kontroliuojamas papildomu \_initialized kintamuoju, kad objektas nebūtų
-inicializuojamas pakartotinai.**
-
-Dėl šio mechanizmo visi Screen() kvietimai grąžina tą patį objektą,
-todėl išraiška Screen() is Screen() visada yra True.
-
-####  {#section-3 .unnumbered}
-
-#### Palyginimas su alternatyvomis: {#palyginimas-su-alternatyvomis .unnumbered}
-
-> ![](./image4.png){width="4.0976596675415575e-2in"
-> height="4.0971128608923886e-2in"} **„Factory Method"** gali kurti
-> vaizdo objektus (meniu, žaidimo ekranus), tačiau neužkerta kelio langų
-> dubliavimui.
->
-> ![](./image4.png){width="4.0976596675415575e-2in"
-> height="4.0971128608923886e-2in"} **Singleton** yra tinkamiausias
-> modelis šiuo atveju, nes apribojimas susijęs su *instancijų
-> skaičiumi*, o ne su objektų kūrimo logika.
-
-## Kompozicija ir agregacija
-
-Kompozicija (stipri nuosavybė - vaikas negali egzistuoti be tėvo):
-
-Kompozicija reiškia, kad vienas objektas yra kito objekto dalis ir jo
-gyvavimo ciklas priklauso nuo „tėvinio" objekto.
-
-Žaidimo kontekste Game valdo Player objektą. Nors Player gali būti
-sukuriamas išorėje ir perduodamas į Game, žaidimo logika yra glaudžiai
-susieta su žaidėjo būsena. Metodas Game.submit_letter() tiesiogiai
-keičia player.guessed_letters, taip atnaujindamas žaidėjo būseną žaidimo
-eigoje.
-
-**Agregacija (silpna nuosavybė -- dalys gali egzistuoti
-nepriklausomai):**
-
-Agregacija reiškia ryšį, kai vienas objektas „surenka" kitus objektus,
-tačiau jų gyvavimo ciklai nėra priklausomi.
-
-Šioje programoje GameController turi nuorodas į WordManager, Player ir
-įvairius vaizdo objektus. Šie objektai gali būti sukurti ir egzistuoti
-nepriklausomai nuo GameController, taip pat gali būti pakartotinai
-naudojami kitose programos dalyse. GameController tik koordinuoja jų
-veikimą, bet nėra atsakingas už jų gyvavimo ciklą.
-
-„WordManager" skaito žodžių sąrašą nepriklausomai nuo konkrečios žaidimo
-sesijos. Taip pat „Player" kaupia taškus per kelis raundus, todėl jo
-būsena išlieka tarp **\_start_game()** metodo iškvietimų.
-
-## Failų skaitymas ir rašymas
-
-> Programa naudoja JSON failus nuolatinėms duomenims saugoti.
->
-> **Skaitymas - data/words.json** (įkeliama vieną kartą paleidžiant
-> programą):
->
-> **Skaitymas ir rašymas - data/scores.json** (atnaujinama po kiekvienų
-> užbaigtų žaidimų):
->
-> Failas sukuriama automatiškai po pirmojo užbaigto žaidimo.
-> ensure_ascii=False užtikrina, kad lietuviškios raidės(ą, č, ę, ė, š ir
-> kt.) būtų išsaugotos teisingai.
-
-## Testavimas
-
-> Vienetiniai testai apima visą modelio sluoksnį (29 testai). Testai
-> parašyti naudojant unittest sistemą ir gali būti paleidžiami naudojant
-> pytest arba python -m unittest:
->
-> Testai suskirstyti į tris „TestCase" klases:
->
-> **Klasė Failas Testai**
->
-> TestWordManager tests/test_word_manager.py 3
->
-> TestPlayer testai/test_player.py 9
->
-> TestGame testai/test_game.py 17
->
-> Pavyzdys iš TestGame, iliustruojantis TDD taškų skaičiavimo formulės
-> aprėptį:
-
-# Rezultatai ir santrauka
-
--   Žaidimas visiškai įgyvendina numatytus funkcinius reikalavimus:
-    raidžių ir žodžių spėjimą, 6 gyvybių sistemą, ASCII „Kartuvių",
-    kuris progresuoja su kiekviena klaida, ir „Žaisti dar kartą" eigą.
-
--   MVC atskyrimas buvo sėkmingai išlaikytas - modelio klasės (Game,
-    Player, WordManager) neapima jokių Pygame importų ir gali būti
-    testuojamos be ekrano, kaip patvirtina 29 sėkmingai išlaikyti
-    vienetiniai testai.
-
--   Pagrindinis iššūkis buvo nuosekliai tvarkyti lietuviškus Unicode
-    raides (ą, č, ė, š, ž ir kt.): visi palyginimai atliekami po
-    normalizavimo į mažąsias raides, o visose failų įvedimo ir išvedimo
-    operacijose naudojamas kodavimas
-
--   „encoding=\"utf-8\"" su parametru „ensure_ascii=False". Taškų
-    skaičiavimo formulė (6 − klaidos) × 10 + 40 duoda vertes nuo 40 iki
-    100 už pergalę ir 0 už pralaimėjimą, o tai buvo patikrinta atliekant
-    specialius vienetinius testus kiekvienam ribiniam atvejui.
-
-# Išvados
-
-#### Ką pavyko pasiekti šiuo darbu? {#ką-pavyko-pasiekti-šiuo-darbu .unnumbered}
-
-####  {#section-4 .unnumbered}
-
-> Puikiai veikiantis, gerai struktūrizuotas Kartuvių žaidimas lietuvių
-> kalba, kuris praktiniame kontekste demonstruoja visus keturis OOP
-> pagrindus: inkapsuliaciją „Player" ir „Game" modeliuose; abstrakciją
-> per „BaseView ABC"; paveldėjimą trijose konkrečiose vaizdo klasėse; ir
-> polimorfizmą viename „self.\_active_view.draw()" iškvietime, kuris
-> valdo visą atvaizdavimo ciklą. „Screen" naudojamas „Singleton" modelis
-> garantuoja vieną „Pygame" langą per visą programos veikimo laiką.
-
-#### Koks yra rezultatas? {#koks-yra-rezultatas .unnumbered}
-
-> Python programa su 12 šaltinio failų, 29 išlaikytais vienetiniais
-> testais, JSON pagrįstu rezultatų išsaugojimu ir švaria MVC
-> architektūra, kuri visiškai atskiria žaidimo logiką nuo atvaizdavimo.
-
-#### Ateities perspektyvos: {#ateities-perspektyvos .unnumbered}
-
-> ![](./image5.png){width="4.1666666666666664e-2in"
-> height="4.166010498687664e-2in"} **Naujos temos** - pridėti naują
-> masyvą į data/words.json: nereikia keisti kodo.
->
-> ![](./image5.png){width="4.027777777777778e-2in"
-> height="4.027777777777778e-2in"} **AI žaidėjas** - sukurti
-> AIPlayer(Player), kuris perrašo guess_letter() su dažnio pagrįsta
-> raidžių pasirinkimo strategija: Game klasė priima bet kokį Player
-> egzempliorių.
->
-> ![](./image5.png){width="4.1666666666666664e-2in"
-> height="4.166010498687664e-2in"} **Sudėtingumo lygiai** - sukurkite
-> „Game" pakaitinę klasę (pvz., „HardGame") su mažesniu leidžiamų klaidų
-> skaičiumi arba laikmačiu.
->
-> ![](./image5.png){width="4.1666666666666664e-2in"
-> height="4.166010498687664e-2in"} **Kelių žaidėjų režimas** - ėjimais
-> pagrįsta struktūra jau palaiko žaidėjų ėjimų kaitaliojimą: išplėsti
->
-> „GameController" klasę, kad ji galėtų saugoti „Player" objektų sąrašą.
+By inheriting from `BaseView`, each view *must* provide `draw()` and `handle_event()`. Attempting to instantiate a class that leaves either method unimplemented raises a `TypeError` at runtime.
+
+#### Polymorphism
+
+Polymorphism means that the same method call behaves differently depending on the actual object type.
+
+`GameController` stores the currently active view as `_active_view: BaseView` and calls `draw()` on it unconditionally. The correct screen is drawn without the controller needing to know its concrete type:
+
+```python
+# src/controller.py
+self._active_view: BaseView = self._menu_view   # starts as MenuView
+
+# In run():
+# Piešiame aktyvų vaizdą — polimorfizmas: tas pats draw() kviečiamas
+# skirtinguose vaizduose (MenuView, GameView, ResultView)
+self._active_view.draw()
+```
+
+When `_active_view` is reassigned to a `GameView` or `ResultView`, the same line `self._active_view.draw()` automatically calls the right implementation.
+
+---
+
+### 2.2 Design Pattern — Singleton
+
+**Pattern used:** Singleton
+
+**What it is:** The Singleton pattern ensures that a class has only one instance throughout the program's lifetime, and provides a global access point to it.
+
+**Why it suits this program:** There can only ever be one Pygame window. Creating a second `Screen` object would cause a conflict. The Singleton guarantees this constraint at the language level.
+
+**How it is implemented:**
+
+```python
+# src/views/screen.py
+class Screen:
+    _instance: "Screen | None" = None   # jedinstveni egzempliorius
+
+    def __new__(cls) -> "Screen":
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
+        return cls._instance
+
+    def __init__(self) -> None:
+        if self._initialized:   # inicializuojame tik vieną kartą
+            return
+        pygame.init()
+        self.surface = pygame.display.set_mode((WIDTH, HEIGHT))
+        ...
+        self._initialized = True
+```
+
+`__new__` is called before `__init__`. If `_instance` already exists, it is returned immediately and `__init__` is skipped via the `_initialized` guard. This means `Screen() is Screen()` is always `True`.
+
+**Comparison with alternatives:**
+
+- **Factory Method** could create view objects (menus, game screens), but does not prevent duplicate window creation.
+- **Singleton** is the most suitable pattern here because the constraint is about *instance count*, not object creation logic.
+
+---
+
+### 2.3 Composition and Aggregation
+
+**Composition** (strong ownership — child cannot exist without parent):
+
+`Game` owns a `Player` — the player object is created outside and passed in, but the game logic is inseparable from the player's state. `Game.submit_letter()` directly mutates `player.guessed_letters`:
+
+```python
+# src/models/game.py
+class Game:
+    def __init__(self, word: str, player: Player) -> None:
+        self.word = word.lower()
+        self.player = player          # Game uses Player — composition
+
+    def submit_letter(self, letter: str) -> bool:
+        if self.status != "playing":
+            return False
+        is_new = self.player.guess_letter(letter)   # delegates to Player
+        ...
+```
+
+**Aggregation** (weak ownership — parts can exist independently):
+
+`GameController` holds references to `WordManager`, `Player`, and the view objects. Each of these could exist and be used independently of the controller:
+
+```python
+# src/controller.py
+class GameController:
+    def __init__(self) -> None:
+        self.screen = Screen()
+        self.word_manager = WordManager(Path("data/words.json"))
+        self.player = Player()
+        ...
+```
+
+`WordManager` reads the word list independently of any game session. `Player` accumulates score across multiple rounds and persists between `_start_game` calls.
+
+---
+
+### 2.4 File Reading and Writing
+
+The program uses JSON files for persistent data.
+
+**Reading — `data/words.json`** (loaded once at startup):
+
+```python
+# src/models/word_manager.py
+class WordManager:
+    def __init__(self, data_path: str | Path) -> None:
+        with open(self._path, encoding="utf-8") as f:
+            self._data: dict[str, list[str]] = json.load(f)
+```
+
+**Reading and writing — `data/scores.json`** (updated after every completed game):
+
+```python
+# src/controller.py
+@staticmethod
+def _load_scores() -> list[dict]:
+    if not SCORES_PATH.exists():
+        return []
+    with open(SCORES_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+def _save_scores(self, points: int) -> None:
+    entry = {"vardas": self.player.name, "taškai": points,
+             "data": datetime.date.today().isoformat()}
+    self.scores.append(entry)
+    self.scores.sort(key=lambda x: x["taškai"], reverse=True)
+    self.scores = self.scores[:100]   # top-100 cap
+    with open(SCORES_PATH, "w", encoding="utf-8") as f:
+        json.dump(self.scores, f, ensure_ascii=False, indent=2)
+```
+
+The file is created automatically on the first completed game. `ensure_ascii=False` preserves Lithuanian characters (ą, č, ę, ė, š, etc.) correctly.
+
+---
+
+### 2.5 Testing
+
+Unit tests cover the entire model layer (29 tests). Tests are written using the **`unittest`** framework and can be run with either `pytest` or `python -m unittest`:
+
+```bash
+uv run pytest tests/ -v
+# or
+uv run python -m unittest discover tests/ -v
+```
+
+Tests are organised into three `TestCase` classes:
+
+| Class | File | Tests |
+|---|---|---|
+| `TestWordManager` | `tests/test_word_manager.py` | 3 |
+| `TestPlayer` | `tests/test_player.py` | 9 |
+| `TestGame` | `tests/test_game.py` | 17 |
+
+Example from `TestGame` demonstrating TDD coverage of the scoring formula:
+
+```python
+# tests/test_game.py
+class TestGame(unittest.TestCase):
+    def setUp(self) -> None:
+        self.player = Player()
+        self.game = Game("katė", self.player)
+
+    def test_score_zero_errors(self) -> None:
+        self.game.submit_word("katė")
+        self.assertEqual(self.game.get_score(), 100)   # (6-0)*10+40
+
+    def test_score_three_errors(self) -> None:
+        for ch in "zxq":
+            self.game.submit_letter(ch)
+        self.game.submit_word("katė")
+        self.assertEqual(self.game.get_score(), 70)    # (6-3)*10+40
+
+    def test_score_zero_on_loss(self) -> None:
+        for ch in "zxqwvj":
+            self.game.submit_letter(ch)
+        self.assertEqual(self.game.get_score(), 0)
+```
+
+---
+
+## 3. Results and Summary
+
+- The game fully implements the planned functional requirements: topic selection, letter and word guessing, a 6-life system, an ASCII hangman that progresses with each mistake, and a "Play Again" flow.
+- The MVC separation was successfully maintained — the model classes (`Game`, `Player`, `WordManager`) contain zero Pygame imports and can be tested without a display, as confirmed by 29 passing unit tests.
+- The main challenge was handling Lithuanian Unicode characters (ą, č, ė, š, ž, etc.) consistently: all comparisons are done after normalising to lowercase, and all file I/O uses `encoding="utf-8"` with `ensure_ascii=False`.
+- A post-implementation code review uncovered a model-layer bug (moves accepted after game over) that was fixed by adding a `status != "playing"` guard — demonstrating the value of systematic review separate from initial implementation.
+- The scoring formula `(6 − errors) × 10 + 40` produces values in the range 40–100 for a win, and 0 for a loss, which was verified through dedicated unit tests for each boundary case.
+
+---
+
+## 4. Conclusions
+
+**What has this work achieved?**
+
+A fully playable, well-structured Hangman game in Lithuanian that demonstrates all four OOP pillars in a practical context: encapsulation in the `Player` and `Game` models; abstraction through the `BaseView` ABC; inheritance in the three concrete view classes; and polymorphism in the single `self._active_view.draw()` call that drives the entire rendering loop. The Singleton pattern on `Screen` guarantees a single Pygame window for the program's lifetime.
+
+**What is the result?**
+
+A Python application with 12 source files, 29 passing unit tests, JSON-based score persistence, and a clean MVC architecture that separates game logic from rendering entirely.
+
+**Future prospects:**
+
+- **New topics** — add a new array to `data/words.json`; no code changes required.
+- **AI player** — create `AIPlayer(Player)` that overrides `guess_letter()` with a frequency-based letter selection strategy; the `Game` class accepts any `Player` instance.
+- **Difficulty levels** — subclass `Game` (e.g., `HardGame`) with fewer allowed errors or a timer.
+- **Multiplayer** — the turn-based structure already supports alternating players; extend `GameController` to hold a list of `Player` objects.
