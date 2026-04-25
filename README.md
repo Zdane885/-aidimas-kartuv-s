@@ -1,4 +1,4 @@
-# OOP Coursework Report — Pakabintas (Hangman)
+# OOP Coursework Report — Kartuvės (Hangman)
 
 ## Table of Contents
 
@@ -18,7 +18,7 @@
 
 ### What is this application?
 
-**Pakabintas** is a Lithuanian-language Hangman word-guessing game built with the Pygame library. The player selects a topic (food, animals, or countries), then guesses a hidden word one letter at a time or by entering the full word. The game gives 6 attempts before the character is "hanged". A scoring system awards more points for fewer mistakes, and results are saved between sessions.
+**Kartuvės** is a Lithuanian-language Hangman word-guessing game built with the Pygame library. The player selects a topic (food, animals, or countries), then guesses a hidden word one letter at a time or by entering the full word. The game gives 6 attempts before the character is "hanged". A scoring system awards more points for fewer mistakes, and results are saved between sessions.
 
 ### How to run the program
 
@@ -34,7 +34,7 @@ uv run python main.py
 
 ### How to use the program
 
-1. **Menu screen** — click one of the three topic buttons: *Maistas* (food), *Gyvūnai* (animals), or *Šalys* (countries).
+1. **Menu screen** — click one of the three topic buttons: *Maistas* , *Gyvūnai* , or *Šalys* .
 2. **Game screen** — type a single letter or a full word and press **Enter** to guess.
    - A correct letter is revealed in the word.
    - A wrong letter is added to the "wrong letters" list and the hangman progresses.
