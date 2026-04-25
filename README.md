@@ -39,7 +39,7 @@ uv run python main.py
    - A correct letter is revealed in the word.
    - A wrong letter is added to the "wrong letters" list and the hangman progresses.
    - Duplicate guesses are rejected with a message.
-3. **Result screen** — shows win/loss, the revealed word, and points earned. Click **"Žaisti dar kartą"** to play again or **"Išeiti"** to quit.
+3. **Result screen** — shows **„Laimėjai!“** or **“Pralaimėjai...“** , the revealed word, and points earned. Click **"Žaisti dar kartą"** to play again or **"Išeiti"** to quit.
 
 ---
 
