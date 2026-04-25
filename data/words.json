@@ -1,0 +1,20 @@
+{
+  "maistas": [
+    "obuolys", "bulvė", "morkė", "kopūstas", "svogūnas",
+    "pomidoras", "agurkas", "duona", "sūris", "pienas",
+    "kiaušinis", "mėsa", "žuvis", "ryžiai", "dešra",
+    "varškė", "grietinė", "sviestas", "medus", "braškė"
+  ],
+  "gyvūnai": [
+    "katė", "šuo", "arklys", "karvė", "kiaulė",
+    "višta", "antis", "žąsis", "triušis", "pelė",
+    "varlė", "gyvatė", "voverė", "lapė", "vilkas",
+    "lokys", "elnias", "stirna", "kiškis", "ežys"
+  ],
+  "šalys": [
+    "lietuva", "latvija", "estija", "lenkija", "vokietija",
+    "prancūzija", "italija", "ispanija", "anglija", "rusija",
+    "ukraina", "suomija", "švedija", "norvegija", "danija",
+    "olandija", "belgija", "austrija", "šveicarija", "graikija"
+  ]
+}
